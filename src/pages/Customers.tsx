@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Search, Download, UserPlus, Pencil, Trash2 } from 'lucide-react'
-import { api, fmt, avColor, avInitials, toast, displayName, fmtDate } from '../services/api'
+import { api, ApiError, fmt, avColor, avInitials, toast, displayName, fmtDate } from '../services/api'
 import { t } from '../i18n'
 import { PaginationFooter, usePagination } from '../components/PaginationFooter'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
@@ -40,7 +40,10 @@ export default function Customers() {
             await api('DELETE', `/api/customers/${id}`, null)
             toast('Deleted')
             dispatch(removeCustomerLocal(id))
-        } catch { toast('Delete failed', 'error') }
+        } catch (err) {
+            const linked = err instanceof ApiError && err.status === 409 && err.code === 'CUSTOMER_LINKED'
+            toast(linked ? err.message : 'Delete failed', 'error')
+        }
     }
 
     const exportCSV = () => {
