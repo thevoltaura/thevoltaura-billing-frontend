@@ -1,0 +1,51 @@
+name: Deploy billing frontend
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          VITE_BASE_PATH: /thevoltaura-billing-frontend/
+          VITE_ROUTER_MODE: hash
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+      - name: Check Pages entry point
+        run: |
+          test -s dist/config.js
+          test -s dist/favicon.svg
+          grep -F 'src="/thevoltaura-billing-frontend/assets/' dist/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
